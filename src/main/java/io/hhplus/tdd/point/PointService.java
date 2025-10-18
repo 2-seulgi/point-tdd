@@ -20,8 +20,22 @@ public class PointService {
      *
      * @param id 유저 ID
      * @return 유저 포인트 정보
+     * @throws IllegalArgumentException 사용자 ID가 0 이하인 경우
      */
     public UserPoint getPoint(long id) {
+        validateUserId(id);
         return userPointTable.selectById(id);
+    }
+
+    /**
+     * 사용자 ID 유효성 검증
+     *
+     * @param id 유저 ID
+     * @throws IllegalArgumentException 사용자 ID가 0 이하인 경우
+     */
+    private void validateUserId(long id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("사용자 ID는 양수여야 합니다.");
+        }
     }
 }

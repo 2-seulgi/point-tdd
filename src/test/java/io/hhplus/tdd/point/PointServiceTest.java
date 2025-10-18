@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PointServiceTest {
 
@@ -51,5 +52,29 @@ class PointServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.id()).isEqualTo(userId);
         assertThat(result.point()).isEqualTo(0L);
+    }
+
+    @Test
+    @DisplayName("음수 ID로 포인트 조회 시 예외가 발생한다")
+    void getPoint_withNegativeId_throwsException() {
+        // given
+        long invalidId = -1L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.getPoint(invalidId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용자 ID는 양수여야 합니다.");
+    }
+
+    @Test
+    @DisplayName("0인 ID로 포인트 조회 시 예외가 발생한다")
+    void getPoint_withZeroId_throwsException() {
+        // given
+        long invalidId = 0L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.getPoint(invalidId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용자 ID는 양수여야 합니다.");
     }
 }
