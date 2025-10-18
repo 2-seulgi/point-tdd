@@ -77,4 +77,80 @@ class PointServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("사용자 ID는 양수여야 합니다.");
     }
+
+    // 포인트 충전 테스트
+
+    @Test
+    @DisplayName("포인트 충전 시 기존 포인트에 금액이 추가된다")
+    void chargePoint_success() {
+        // given
+        long userId = 1L;
+        long initialPoint = 1000L;
+        long chargeAmount = 500L;
+        userPointTable.insertOrUpdate(userId, initialPoint);
+
+        // when
+        UserPoint result = pointService.chargePoint(userId, chargeAmount);
+
+        // then
+        assertThat(result.id()).isEqualTo(userId);
+        assertThat(result.point()).isEqualTo(initialPoint + chargeAmount);
+    }
+
+    @Test
+    @DisplayName("포인트 충전 시 히스토리가 기록된다")
+    void chargePoint_recordsHistory() {
+        // given
+        long userId = 1L;
+        long chargeAmount = 1000L;
+
+        // when
+        pointService.chargePoint(userId, chargeAmount);
+
+        // then
+        var histories = pointHistoryTable.selectAllByUserId(userId);
+        assertThat(histories).hasSize(1);
+        assertThat(histories.get(0).userId()).isEqualTo(userId);
+        assertThat(histories.get(0).amount()).isEqualTo(chargeAmount);
+        assertThat(histories.get(0).type()).isEqualTo(TransactionType.CHARGE);
+    }
+
+    @Test
+    @DisplayName("음수 금액으로 포인트 충전 시 예외가 발생한다")
+    void chargePoint_withNegativeAmount_throwsException() {
+        // given
+        long userId = 1L;
+        long invalidAmount = -100L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.chargePoint(userId, invalidAmount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("충전 금액은 양수여야 합니다.");
+    }
+
+    @Test
+    @DisplayName("0원으로 포인트 충전 시 예외가 발생한다")
+    void chargePoint_withZeroAmount_throwsException() {
+        // given
+        long userId = 1L;
+        long invalidAmount = 0L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.chargePoint(userId, invalidAmount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("충전 금액은 양수여야 합니다.");
+    }
+
+    @Test
+    @DisplayName("잘못된 사용자 ID로 포인트 충전 시 예외가 발생한다")
+    void chargePoint_withInvalidUserId_throwsException() {
+        // given
+        long invalidUserId = -1L;
+        long amount = 1000L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.chargePoint(invalidUserId, amount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용자 ID는 양수여야 합니다.");
+    }
 }

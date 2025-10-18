@@ -38,4 +38,37 @@ public class PointService {
             throw new IllegalArgumentException("사용자 ID는 양수여야 합니다.");
         }
     }
+
+    /**
+     * 특정 유저의 포인트를 충전합니다.
+     *
+     * @param id 유저 ID
+     * @param amount 충전할 포인트 금액
+     * @return 충전 후 유저 포인트 정보
+     * @throws IllegalArgumentException 사용자 ID가 0 이하이거나 충전 금액이 0 이하인 경우
+     */
+    public UserPoint chargePoint(long id, long amount) {
+        validateUserId(id);
+        validateChargeAmount(amount);
+
+        UserPoint currentPoint = userPointTable.selectById(id);
+        long newAmount = currentPoint.point() + amount;
+
+        UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
+        pointHistoryTable.insert(id, amount, TransactionType.CHARGE, updatedPoint.updateMillis());
+
+        return updatedPoint;
+    }
+
+    /**
+     * 충전 금액 유효성 검증
+     *
+     * @param amount 충전 금액
+     * @throws IllegalArgumentException 충전 금액이 0 이하인 경우
+     */
+    private void validateChargeAmount(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("충전 금액은 양수여야 합니다.");
+        }
+    }
 }
