@@ -71,4 +71,52 @@ public class PointService {
             throw new IllegalArgumentException("충전 금액은 양수여야 합니다.");
         }
     }
+
+    /**
+     * 특정 유저의 포인트를 사용합니다.
+     *
+     * @param id 유저 ID
+     * @param amount 사용할 포인트 금액
+     * @return 사용 후 유저 포인트 정보
+     * @throws IllegalArgumentException 사용자 ID가 0 이하이거나 사용 금액이 0 이하이거나 잔액이 부족한 경우
+     */
+    public UserPoint usePoint(long id, long amount) {
+        validateUserId(id);
+        validateUseAmount(amount);
+
+        UserPoint currentPoint = userPointTable.selectById(id);
+        validateSufficientBalance(currentPoint.point(), amount);
+
+        long newAmount = currentPoint.point() - amount;
+
+        UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
+        pointHistoryTable.insert(id, amount, TransactionType.USE, updatedPoint.updateMillis());
+
+        return updatedPoint;
+    }
+
+    /**
+     * 사용 금액 유효성 검증
+     *
+     * @param amount 사용 금액
+     * @throws IllegalArgumentException 사용 금액이 0 이하인 경우
+     */
+    private void validateUseAmount(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("사용 금액은 양수여야 합니다.");
+        }
+    }
+
+    /**
+     * 잔액 충분 여부 검증
+     *
+     * @param currentPoint 현재 포인트
+     * @param useAmount 사용할 금액
+     * @throws IllegalArgumentException 잔액이 부족한 경우
+     */
+    private void validateSufficientBalance(long currentPoint, long useAmount) {
+        if (currentPoint < useAmount) {
+            throw new IllegalArgumentException("포인트 잔액이 부족합니다.");
+        }
+    }
 }

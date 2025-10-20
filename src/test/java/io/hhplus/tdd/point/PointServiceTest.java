@@ -153,4 +153,98 @@ class PointServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("사용자 ID는 양수여야 합니다.");
     }
+
+    // 포인트 사용 테스트
+
+    @Test
+    @DisplayName("포인트 사용 시 기존 포인트에서 금액이 차감된다")
+    void usePoint_success() {
+        // given
+        long userId = 1L;
+        long initialPoint = 1000L;
+        long useAmount = 300L;
+        userPointTable.insertOrUpdate(userId, initialPoint);
+
+        // when
+        UserPoint result = pointService.usePoint(userId, useAmount);
+
+        // then
+        assertThat(result.id()).isEqualTo(userId);
+        assertThat(result.point()).isEqualTo(initialPoint - useAmount);
+    }
+
+    @Test
+    @DisplayName("포인트 사용 시 히스토리가 기록된다")
+    void usePoint_recordsHistory() {
+        // given
+        long userId = 1L;
+        long useAmount = 500L;
+        userPointTable.insertOrUpdate(userId, 1000L);
+
+        // when
+        pointService.usePoint(userId, useAmount);
+
+        // then
+        var histories = pointHistoryTable.selectAllByUserId(userId);
+        assertThat(histories).hasSize(1);
+        assertThat(histories.get(0).userId()).isEqualTo(userId);
+        assertThat(histories.get(0).amount()).isEqualTo(useAmount);
+        assertThat(histories.get(0).type()).isEqualTo(TransactionType.USE);
+    }
+
+    @Test
+    @DisplayName("잔액이 부족한 경우 포인트 사용 시 예외가 발생한다")
+    void usePoint_withInsufficientBalance_throwsException() {
+        // given
+        long userId = 1L;
+        long currentPoint = 500L;
+        long useAmount = 1000L;
+        userPointTable.insertOrUpdate(userId, currentPoint);
+
+        // when & then
+        assertThatThrownBy(() -> pointService.usePoint(userId, useAmount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("포인트 잔액이 부족합니다.");
+    }
+
+    @Test
+    @DisplayName("음수 금액으로 포인트 사용 시 예외가 발생한다")
+    void usePoint_withNegativeAmount_throwsException() {
+        // given
+        long userId = 1L;
+        long invalidAmount = -100L;
+        userPointTable.insertOrUpdate(userId, 1000L);
+
+        // when & then
+        assertThatThrownBy(() -> pointService.usePoint(userId, invalidAmount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용 금액은 양수여야 합니다.");
+    }
+
+    @Test
+    @DisplayName("0원으로 포인트 사용 시 예외가 발생한다")
+    void usePoint_withZeroAmount_throwsException() {
+        // given
+        long userId = 1L;
+        long invalidAmount = 0L;
+        userPointTable.insertOrUpdate(userId, 1000L);
+
+        // when & then
+        assertThatThrownBy(() -> pointService.usePoint(userId, invalidAmount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용 금액은 양수여야 합니다.");
+    }
+
+    @Test
+    @DisplayName("잘못된 사용자 ID로 포인트 사용 시 예외가 발생한다")
+    void usePoint_withInvalidUserId_throwsException() {
+        // given
+        long invalidUserId = -1L;
+        long amount = 500L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.usePoint(invalidUserId, amount))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용자 ID는 양수여야 합니다.");
+    }
 }
