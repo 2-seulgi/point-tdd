@@ -247,4 +247,53 @@ class PointServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("사용자 ID는 양수여야 합니다.");
     }
+
+    // 포인트 내역 조회 테스트
+
+    @Test
+    @DisplayName("포인트 내역이 없는 경우 빈 리스트를 반환한다")
+    void getHistory_whenNoHistory_returnsEmptyList() {
+        // given
+        long userId = 1L;
+
+        // when
+        var histories = pointService.getHistory(userId);
+
+        // then
+        assertThat(histories).isEmpty();
+    }
+
+    @Test
+    @DisplayName("포인트 충전 및 사용 내역을 모두 조회할 수 있다")
+    void getHistory_returnsAllHistories() {
+        // given
+        long userId = 1L;
+        pointService.chargePoint(userId, 1000L);
+        pointService.usePoint(userId, 300L);
+        pointService.chargePoint(userId, 500L);
+
+        // when
+        var histories = pointService.getHistory(userId);
+
+        // then
+        assertThat(histories).hasSize(3);
+        assertThat(histories.get(0).type()).isEqualTo(TransactionType.CHARGE);
+        assertThat(histories.get(0).amount()).isEqualTo(1000L);
+        assertThat(histories.get(1).type()).isEqualTo(TransactionType.USE);
+        assertThat(histories.get(1).amount()).isEqualTo(300L);
+        assertThat(histories.get(2).type()).isEqualTo(TransactionType.CHARGE);
+        assertThat(histories.get(2).amount()).isEqualTo(500L);
+    }
+
+    @Test
+    @DisplayName("잘못된 사용자 ID로 포인트 내역 조회 시 예외가 발생한다")
+    void getHistory_withInvalidUserId_throwsException() {
+        // given
+        long invalidUserId = -1L;
+
+        // when & then
+        assertThatThrownBy(() -> pointService.getHistory(invalidUserId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("사용자 ID는 양수여야 합니다.");
+    }
 }

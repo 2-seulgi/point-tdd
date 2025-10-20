@@ -4,6 +4,8 @@ import io.hhplus.tdd.database.PointHistoryTable;
 import io.hhplus.tdd.database.UserPointTable;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class PointService {
 
@@ -118,5 +120,17 @@ public class PointService {
         if (currentPoint < useAmount) {
             throw new IllegalArgumentException("포인트 잔액이 부족합니다.");
         }
+    }
+
+    /**
+     * 특정 유저의 포인트 충전/사용 내역을 조회합니다.
+     *
+     * @param id 유저 ID
+     * @return 포인트 내역 리스트
+     * @throws IllegalArgumentException 사용자 ID가 0 이하인 경우
+     */
+    public List<PointHistory> getHistory(long id) {
+        validateUserId(id);
+        return pointHistoryTable.selectAllByUserId(id);
     }
 }
