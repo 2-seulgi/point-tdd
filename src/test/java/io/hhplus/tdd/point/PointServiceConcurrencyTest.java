@@ -9,19 +9,18 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class PointServiceConcurrencyTest {
 
     private PointService pointService;
-    private UserPointTable userPointTable;
-    private PointHistoryTable pointHistoryTable;
 
     @BeforeEach
     void setUp() {
-        userPointTable = new UserPointTable();
-        pointHistoryTable = new PointHistoryTable();
+        UserPointTable userPointTable = new UserPointTable();
+        PointHistoryTable pointHistoryTable = new PointHistoryTable();
         pointService = new PointService(userPointTable, pointHistoryTable);
     }
 
@@ -54,4 +53,82 @@ public class PointServiceConcurrencyTest {
         UserPoint result = pointService.getPoint(userId);
         assertThat(result.point()).isEqualTo(expectedPoint);
     }
+
+    @Test
+    @DisplayName("동시에 여러 번 차감해도 포인트가 정확히 계산되어야 한다")
+    void concurrentUse_success() throws InterruptedException {
+        // given
+        long userId = 2L;
+        long initialCharge = 1000L;
+        pointService.chargePoint(userId, initialCharge);
+
+        int threadCount = 5;
+        long useAmount = 100L;
+        long expectedPoint = initialCharge - (threadCount * useAmount); // 500
+
+        ExecutorService executorService = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch latch = new CountDownLatch(threadCount);
+
+        // when
+        for (int i = 0; i < threadCount; i++) {
+            executorService.submit(() -> {
+                try {
+                    pointService.usePoint(userId, useAmount);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+
+        latch.await();
+        executorService.shutdown();
+
+        // then
+        UserPoint result = pointService.getPoint(userId);
+        assertThat(result.point()).isEqualTo(expectedPoint);
+    }
+
+    @Test
+    @DisplayName("동시 차감 시 잔액 초과하면 일부만 성공하고 나머지는 실패해야 한다")
+    void concurrentUse_partialSuccess() throws InterruptedException {
+        // given
+        long userId = 3L;
+        long initialCharge = 500L;
+        pointService.chargePoint(userId, initialCharge);
+
+        int threadCount = 10;
+        long useAmount = 100L;
+        // 500원 잔액에 100원씩 10번 시도 -> 5번만 성공해야 함
+
+        ExecutorService executorService = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch latch = new CountDownLatch(threadCount);
+        AtomicInteger successCount = new AtomicInteger(0);
+        AtomicInteger failCount = new AtomicInteger(0);
+
+        // when
+        for (int i = 0; i < threadCount; i++) {
+            executorService.submit(() -> {
+                try {
+                    pointService.usePoint(userId, useAmount);
+                    successCount.incrementAndGet();
+                } catch (IllegalArgumentException e) {
+                    failCount.incrementAndGet();
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+
+        latch.await();
+        executorService.shutdown();
+
+        // then
+        assertThat(successCount.get()).isEqualTo(5); // 5번 성공
+        assertThat(failCount.get()).isEqualTo(5);     // 5번 실패
+
+        UserPoint result = pointService.getPoint(userId);
+        assertThat(result.point()).isEqualTo(0L);     // 잔액 0
+    }
+
+
 }

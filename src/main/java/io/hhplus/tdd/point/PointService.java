@@ -5,12 +5,15 @@ import io.hhplus.tdd.database.UserPointTable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class PointService {
 
     private final UserPointTable userPointTable;
     private final PointHistoryTable pointHistoryTable;
+    private final ConcurrentHashMap<Long, ReentrantLock> userLocks = new ConcurrentHashMap<>();
 
     public PointService(UserPointTable userPointTable, PointHistoryTable pointHistoryTable) {
         this.userPointTable = userPointTable;
@@ -49,17 +52,34 @@ public class PointService {
      * @return 충전 후 유저 포인트 정보
      * @throws IllegalArgumentException 사용자 ID가 0 이하이거나 충전 금액이 0 이하인 경우
      */
-    public synchronized UserPoint chargePoint(long id, long amount) {
+    public  UserPoint chargePoint(long id, long amount) {
         validateUserId(id);
         validateChargeAmount(amount);
 
-        UserPoint currentPoint = userPointTable.selectById(id);
-        long newAmount = currentPoint.point() + amount;
+        ReentrantLock lock = lockOf(id); // 유저별 락 객체 획득
+        lock.lock(); // 해당 유저에 대한 락 획득
+        try{
+            UserPoint currentPoint = userPointTable.selectById(id);
+            long newAmount = currentPoint.point() + amount;
 
-        UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
-        pointHistoryTable.insert(id, amount, TransactionType.CHARGE, updatedPoint.updateMillis());
+            UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
+            pointHistoryTable.insert(id, amount, TransactionType.CHARGE, updatedPoint.updateMillis());
 
-        return updatedPoint;
+            return updatedPoint;
+        }finally {
+            lock.unlock(); // 락 해제
+        }
+    }
+
+    /**
+     * 유저별 락 객체를 반환합니다.
+     *
+     * @param id 유저 ID
+     * @return 해당 유저의 ReentrantLock 객체
+     */
+    private ReentrantLock lockOf(long id) {
+        userLocks.computeIfAbsent(id, key -> new ReentrantLock());
+        return userLocks.get(id);
     }
 
     /**
@@ -86,15 +106,21 @@ public class PointService {
         validateUserId(id);
         validateUseAmount(amount);
 
-        UserPoint currentPoint = userPointTable.selectById(id);
-        validateSufficientBalance(currentPoint.point(), amount);
+        ReentrantLock lock = lockOf(id); // 유저별 락 객체 획득
+        lock.lock(); // 해당 유저에 대한 락 획득
+        try {
+            UserPoint currentPoint = userPointTable.selectById(id);
+            validateSufficientBalance(currentPoint.point(), amount);
 
-        long newAmount = currentPoint.point() - amount;
+            long newAmount = currentPoint.point() - amount;
 
-        UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
-        pointHistoryTable.insert(id, amount, TransactionType.USE, updatedPoint.updateMillis());
+            UserPoint updatedPoint = userPointTable.insertOrUpdate(id, newAmount);
+            pointHistoryTable.insert(id, amount, TransactionType.USE, updatedPoint.updateMillis());
 
-        return updatedPoint;
+            return updatedPoint;
+        } finally {
+            lock.unlock(); // 락 해제
+        }
     }
 
     /**
