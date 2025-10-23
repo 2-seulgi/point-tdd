@@ -105,12 +105,12 @@ public UserPoint chargePoint(long userId, long amount) {
 
 ### 테스트 현황
 
-| 테스트 유형 | 테스트 수 | 파일 |
+| 테스트 유형 | 테스트 수   | 파일 |
 |-----------|---------|------|
-| 단위 테스트 | 17개 | `PointServiceTest.java` |
-| 통합 테스트 | 6개 | `PointControllerIntegrationTest.java` |
-| 동시성 테스트 | 4개 | `PointServiceConcurrencyTest.java` |
-| **합계** | **27개** | - |
+| 단위 테스트 | 17개     | `PointServiceTest.java` |
+| 통합 테스트 | 6개      | `PointControllerIntegrationTest.java` |
+| 동시성 테스트 | 3개      | `PointServiceConcurrencyTest.java` |
+| **합계** | **26개** | - |
 
 ### 동시성 테스트 상세
 
@@ -122,9 +122,6 @@ public UserPoint chargePoint(long userId, long amount) {
 
 #### 3. 동시 차감 부분 성공 테스트 (`concurrentUse_partialSuccess`)
 500원 잔액에서 10개 스레드가 동시에 100원씩 차감 시도 → 5번만 성공하고 5번은 실패하는지 검증
-
-#### 4. 충전과 차감 동시 실행 테스트 (`concurrentChargeAndUse`)
-충전과 차감이 동시에 실행되어도 최종 잔액이 정확한지 검증
 
 ### 테스트 커버리지 확인
 ```bash
