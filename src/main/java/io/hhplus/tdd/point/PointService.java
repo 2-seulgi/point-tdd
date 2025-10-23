@@ -49,7 +49,7 @@ public class PointService {
      * @return 충전 후 유저 포인트 정보
      * @throws IllegalArgumentException 사용자 ID가 0 이하이거나 충전 금액이 0 이하인 경우
      */
-    public UserPoint chargePoint(long id, long amount) {
+    public synchronized UserPoint chargePoint(long id, long amount) {
         validateUserId(id);
         validateChargeAmount(amount);
 
